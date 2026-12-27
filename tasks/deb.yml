@@ -73,6 +73,22 @@
       Pin-Priority: 1000
     mode: "0644"
 
+# Ubuntu's package, which only installs the snap, is versioned 1:1snap1: the
+# epoch makes Mozilla's version a downgrade, and "firefox" alone counts as
+# already installed.
+- name: deb | Gather the installed packages
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: deb | Replace the package that installs the snap
+  ansible.builtin.apt:
+    name: "firefox=*~build*"
+    allow_downgrade: true
+  when:
+    - firefox_replace_snap
+    - "'firefox' in ansible_facts['packages']"
+    - "'snap' in ansible_facts['packages']['firefox'][0]['version']"
+
 - name: deb | Install firefox
   ansible.builtin.apt:
     name: firefox

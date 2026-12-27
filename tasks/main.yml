@@ -23,8 +23,22 @@
   when:
     - ansible_facts['os_family'] != "Debian"
 
+- name: Migrate snap profiles
+  ansible.builtin.import_tasks:
+    file: snap_migrate.yml
+  when:
+    - ansible_facts['distribution'] == "Ubuntu"
+    - firefox_replace_snap
+
 - name: Install via deb
   ansible.builtin.import_tasks:
     file: deb.yml
   when:
     - ansible_facts['os_family'] == "Debian"
+
+- name: Remove the snap
+  ansible.builtin.import_tasks:
+    file: snap_remove.yml
+  when:
+    - ansible_facts['distribution'] == "Ubuntu"
+    - firefox_replace_snap
