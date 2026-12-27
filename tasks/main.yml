@@ -23,6 +23,12 @@
   when:
     - ansible_facts['os_family'] != "Debian"
 
+- name: Allow Firefox to create user namespaces
+  ansible.builtin.import_tasks:
+    file: apparmor.yml
+  when:
+    - ansible_facts['distribution'] == "Ubuntu"
+
 - name: Install via deb
   ansible.builtin.import_tasks:
     file: deb.yml

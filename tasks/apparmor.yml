@@ -1,0 +1,28 @@
+---
+# Since 24.04, Ubuntu denies unprivileged user namespaces to programs without an
+# AppArmor profile that allows them. Firefox's sandbox needs them, and Mozilla's
+# package has no profile. Ubuntu's own "firefox" profile works on 24.04, but
+# doesn't match /usr/lib/firefox on 26.04 and 26.10: Firefox then runs with a
+# weaker sandbox.
+
+- name: apparmor | Read the restriction on user namespaces
+  ansible.builtin.command: cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+  register: firefox_userns_restriction
+  changed_when: false
+  failed_when: false # no such file without this restriction
+  check_mode: false
+
+- name: apparmor | Install the profile
+  ansible.builtin.copy:
+    src: apparmor-profile
+    dest: /etc/apparmor.d/firefox-mozilla-deb
+    owner: root
+    group: root
+    mode: "0644"
+  register: firefox_apparmor_profile
+  when: firefox_userns_restriction.stdout | default('') == '1'
+
+- name: apparmor | Load the profile # noqa: no-handler
+  ansible.builtin.command: apparmor_parser -r /etc/apparmor.d/firefox-mozilla-deb
+  changed_when: true
+  when: firefox_apparmor_profile is changed
