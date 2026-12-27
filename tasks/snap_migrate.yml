@@ -1,0 +1,37 @@
+---
+# Copy the Firefox profiles out of the snap, before the deb replaces it.
+
+- name: snap_migrate | List the users
+  ansible.builtin.getent:
+    database: passwd
+
+- name: snap_migrate | Look for snap profiles
+  ansible.builtin.stat:
+    path: "{{ item.value[4] }}/snap/firefox/common"
+  loop: "{{ ansible_facts['getent_passwd'] | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when:
+    - item.value[1] | int >= 1000
+    - item.value[1] | int < 60000
+  register: firefox_snap_data
+
+# Runs as the user, never as root inside a directory that the user controls.
+- name: snap_migrate | Copy the snap profiles
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -u
+      - "{{ item.item.key }}"
+      - --
+      - env
+      - "HOME={{ item.item.value[4] }}"
+      - sh
+      - -s
+    # Not as an argument: Ansible would expand its $variables, as root.
+    stdin: "{{ lookup('ansible.builtin.file', 'migrate-snap-profile.sh') }}"
+  loop: "{{ firefox_snap_data.results | selectattr('stat', 'defined') | selectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  register: firefox_snap_migration
+  changed_when: "'migrated' in firefox_snap_migration.stdout"

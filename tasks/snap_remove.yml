@@ -1,0 +1,57 @@
+---
+# Remove the Firefox snap, once the deb is installed. snapd keeps a snapshot of
+# its data for a while.
+
+# The socket, not the command: "snap" hangs when snapd is not running.
+- name: snap_remove | Look for a running snapd
+  ansible.builtin.stat:
+    path: /run/snapd.socket
+  register: firefox_snapd_socket
+
+- name: snap_remove | Look for the hunspell mount
+  ansible.builtin.stat:
+    path: '/etc/systemd/system/var-snap-firefox-common-host\x2dhunspell.mount'
+  register: firefox_hunspell_mount
+
+# On some hosts, this read-only mount makes "snap remove" fail.
+- name: snap_remove | Stop the hunspell mount
+  ansible.builtin.systemd_service:
+    name: 'var-snap-firefox-common-host\x2dhunspell.mount'
+    state: stopped
+    enabled: false
+  when: firefox_hunspell_mount.stat.exists
+
+- name: snap_remove | Remove the snap
+  community.general.snap:
+    name: firefox
+    state: absent
+  when: firefox_snapd_socket.stat.exists
+
+- name: snap_remove | Look for desktop settings
+  ansible.builtin.stat:
+    path: "{{ item.value[4] }}/.config/dconf/user"
+  loop: "{{ ansible_facts['getent_passwd'] | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when:
+    - item.value[1] | int >= 1000
+    - item.value[1] | int < 60000
+  register: firefox_desktop_settings
+
+- name: snap_remove | Replace the launcher of the snap in the GNOME dock
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -u
+      - "{{ item.item.key }}"
+      - --
+      - env
+      - "HOME={{ item.item.value[4] }}"
+      - sh
+      - -s
+    stdin: "{{ lookup('ansible.builtin.file', 'update-dock.sh') }}"
+  loop: "{{ firefox_desktop_settings.results | selectattr('stat', 'defined') | selectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  register: firefox_dock
+  changed_when: "'updated' in firefox_dock.stdout"

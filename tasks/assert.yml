@@ -12,3 +12,10 @@
     that:
       - firefox_version is defined
     quiet: true
+
+- name: assert | Test if firefox_replace_snap is set correctly
+  ansible.builtin.assert:
+    that:
+      - firefox_replace_snap is defined
+      - firefox_replace_snap is boolean
+    quiet: true

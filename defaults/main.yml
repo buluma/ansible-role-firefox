@@ -7,3 +7,8 @@ firefox_home: /opt/firefox-{{ firefox_version }}
 firefox_image_path: "firefox/browser/chrome/icons/default/default128.png"
 firefox_logo: "{{ firefox_home }}/{{ firefox_image_path }}"
 firefox_version: "160.0.1"
+
+# Replace the Firefox snap on Ubuntu: copy each user's profiles out of the snap,
+# install Mozilla's deb over Ubuntu's transitional package, remove the snap, and
+# update the GNOME dock. Users must close Firefox first.
+firefox_replace_snap: false
