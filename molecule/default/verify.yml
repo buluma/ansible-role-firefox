@@ -8,3 +8,53 @@
     - name: Check firefox version installed
       ansible.builtin.debug:
         msg: "Installed firefox version successfully!"
+
+    - name: Read the restriction on user namespaces
+      ansible.builtin.command: cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+      register: userns_restriction
+      changed_when: false
+      failed_when: false # no such file without this restriction
+
+    - name: Verify that Firefox can create user namespaces
+      when:
+        - ansible_facts['distribution'] == "Ubuntu"
+        - ansible_facts['distribution_version'] is version('24.04', '>=')
+        - userns_restriction.stdout == '1'
+      block:
+        # If this one could create them too, the next test would prove nothing.
+        - name: Check that a program without a profile can't create user namespaces
+          ansible.builtin.shell: |
+            install -m 0755 /usr/bin/unshare /var/tmp/unshare-no-profile
+            setpriv --reuid=65534 --regid=65534 --clear-groups \
+              /var/tmp/unshare-no-profile --user --map-root-user true
+          register: userns_without_profile
+          changed_when: false
+          failed_when: userns_without_profile.rc == 0
+
+        # The same program in the place of Firefox's, as the profile goes by path.
+        - name: Check that the profile allows user namespaces
+          ansible.builtin.shell: |
+            set -e
+            mount --bind /usr/bin/unshare {{ item }}
+            trap 'umount {{ item }}' EXIT
+            setpriv --reuid=65534 --regid=65534 --clear-groups \
+              {{ item }} --user --map-root-user true
+          changed_when: false
+          loop:
+            - /usr/lib/firefox/firefox
+            - /usr/lib/firefox/firefox-bin
+
+        # "firefox" starts "firefox-bin", which has its own profile.
+        - name: Check that Firefox runs under the profile
+          ansible.builtin.shell: |
+            HOME=$(mktemp -d)
+            export HOME
+            chown 65534:65534 "$HOME"
+            setpriv --reuid=65534 --regid=65534 --clear-groups \
+              firefox --headless --no-remote about:blank >/dev/null 2>&1 &
+            sleep 10
+            cat "/proc/$!/attr/current"
+            kill "$!"
+          register: firefox_label
+          changed_when: false
+          failed_when: firefox_label.rc != 0 or firefox_label.stdout != '/usr/lib/firefox/firefox-bin (unconfined)'

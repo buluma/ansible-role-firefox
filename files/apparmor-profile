@@ -1,0 +1,19 @@
+# Managed by Ansible (buluma.firefox role)
+# Like Ubuntu's "firefox" profile, these confine nothing: they only allow the
+# user namespaces that Firefox's sandbox needs. That profile's nested pattern
+# does not match these paths on 26.04 and 26.10.
+#
+# Named by plain path, on purpose: an exact name wins over a pattern. With
+# patterns here, these and Ubuntu's profile would tie where it does work
+# (24.04), and the kernel would then apply neither.
+
+abi <abi/4.0>,
+include <tunables/global>
+
+profile /usr/lib/firefox/firefox flags=(unconfined) {
+  userns,
+}
+
+profile /usr/lib/firefox/firefox-bin flags=(unconfined) {
+  userns,
+}

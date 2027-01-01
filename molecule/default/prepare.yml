@@ -36,3 +36,24 @@
   roles:
     - role: buluma.bootstrap
     - role: buluma.ca_certificates
+
+  # The role loads an AppArmor profile on Ubuntu 24.04 and later: give the
+  # container what a real machine has. Its host's kernel gets the profile.
+  post_tasks:
+    - name: Gather facts
+      ansible.builtin.setup:
+
+    - name: Prepare AppArmor
+      when:
+        - ansible_facts['distribution'] == "Ubuntu"
+        - ansible_facts['distribution_version'] is version('24.04', '>=')
+      block:
+        - name: Install AppArmor
+          ansible.builtin.apt:
+            name: apparmor
+            update_cache: true
+
+        - name: Mount securityfs, which the parser needs
+          ansible.builtin.command:
+            cmd: mount -t securityfs securityfs /sys/kernel/security
+            creates: /sys/kernel/security/*
