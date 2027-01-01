@@ -35,13 +35,17 @@
         - name: Check that the profile allows user namespaces
           ansible.builtin.shell: |
             set -e
-            mount --bind /usr/bin/unshare /usr/lib/firefox/firefox
-            trap 'umount /usr/lib/firefox/firefox' EXIT
+            mount --bind /usr/bin/unshare {{ item }}
+            trap 'umount {{ item }}' EXIT
             setpriv --reuid=65534 --regid=65534 --clear-groups \
-              /usr/lib/firefox/firefox --user --map-root-user true
+              {{ item }} --user --map-root-user true
           changed_when: false
+          loop:
+            - /usr/lib/firefox/firefox
+            - /usr/lib/firefox/firefox-bin
 
-        - name: Check that Firefox starts under the profile
+        # "firefox" starts "firefox-bin", which has its own profile.
+        - name: Check that Firefox runs under the profile
           ansible.builtin.shell: |
             HOME=$(mktemp -d)
             export HOME
@@ -53,4 +57,4 @@
             kill "$!"
           register: firefox_label
           changed_when: false
-          failed_when: firefox_label.rc != 0 or firefox_label.stdout != '/usr/lib/firefox/firefox (unconfined)'
+          failed_when: firefox_label.rc != 0 or firefox_label.stdout != '/usr/lib/firefox/firefox-bin (unconfined)'
