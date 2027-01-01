@@ -12,6 +12,12 @@
   failed_when: false # no such file without this restriction
   check_mode: false
 
+# A container sees its host's restriction, but usually has no AppArmor itself.
+- name: apparmor | Look for AppArmor's parser
+  ansible.builtin.stat:
+    path: /usr/sbin/apparmor_parser
+  register: firefox_apparmor_parser
+
 - name: apparmor | Install the profile
   ansible.builtin.copy:
     src: apparmor-profile
@@ -20,7 +26,9 @@
     group: root
     mode: "0644"
   register: firefox_apparmor_profile
-  when: firefox_userns_restriction.stdout | default('') == '1'
+  when:
+    - firefox_userns_restriction.stdout | default('') == '1'
+    - firefox_apparmor_parser.stat.exists
 
 - name: apparmor | Load the profile # noqa: no-handler
   ansible.builtin.command: apparmor_parser -r /etc/apparmor.d/firefox-mozilla-deb
